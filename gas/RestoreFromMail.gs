@@ -26,15 +26,17 @@
 const RESTORE_SEARCH_AFTER = '2026/04/01'; // この日以降の送信メールを走査
 
 function restoreFromMailDryRun() {
+  assertOwner_();
   restoreFromMail_(false);
 }
 
 function restoreFromMailExecute() {
+  assertOwner_();
   restoreFromMail_(true);
 }
 
 function restoreFromMail_(execute) {
-  const sheet = getReservationsSheet();
+  const sheet = getReservationsSheet_();
 
   // 既存の予約IDを収集
   const existingIds = new Set();
@@ -88,7 +90,7 @@ function restoreFromMail_(execute) {
 
   // 実行モード: シート末尾に追加
   if (execute) {
-    const todayStr = formatDate(new Date());
+    const todayStr = formatDate_(new Date());
     const phoneCol = RESERVATION_HEADERS.indexOf('phone') + 1;
     missing.forEach(m => {
       const isPast = m.reservationDate < todayStr;
@@ -116,7 +118,7 @@ function restoreFromMail_(execute) {
         updatedAt: new Date(),
         thankYouSent: isPast, // 過去分は今さらサンキューメールを送らない
       };
-      const row = RESERVATION_HEADERS.map(h => (h in reservation) ? reservation[h] : '');
+      const row = RESERVATION_HEADERS.map(h => (h in reservation) ? toSheetCell_(h, reservation[h]) : '');
       sheet.appendRow(row);
       if (phoneCol > 0 && reservation.phone) {
         sheet.getRange(sheet.getLastRow(), phoneCol).setNumberFormat('@').setValue(reservation.phone);
@@ -275,7 +277,7 @@ function tryRecoverFromCalendar_(m) {
     if (!calId || !m.reservationDate) return;
     const cal = CalendarApp.getCalendarById(calId);
     if (!cal) return;
-    const events = cal.getEventsForDay(parseDate(m.reservationDate));
+    const events = cal.getEventsForDay(parseDate_(m.reservationDate));
     for (let i = 0; i < events.length; i++) {
       const desc = events[i].getDescription() || '';
       if (desc.indexOf(m.reservationId) === -1) continue;
@@ -297,7 +299,7 @@ function tryRecoverFromCalendar_(m) {
  * 復元候補を RestoreReport タブに書き出す（毎回作り直し）
  */
 function writeRestoreReport_(missing, execute) {
-  const ss = getSpreadsheet();
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName('RestoreReport');
   if (!sheet) {
     sheet = ss.insertSheet('RestoreReport');

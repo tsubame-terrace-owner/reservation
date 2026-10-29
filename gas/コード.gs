@@ -32,7 +32,8 @@ const CONFIG = {
   STORE_NAME: '燕テラス',
   STORE_EMAIL_FROM_NAME: '燕テラス',
   STORE_REPLY_EMAIL: 'tsubameterrace.nara@gmail.com', // 返信先メールアドレス（スパム判定回避＆お問い合わせ受付用）
-  ADMIN_TOKEN: 'tsubame-admin-7Km3PqXz', // 管理画面（手動予約入力）アクセス用トークン
+  // 管理画面（手動予約入力）のアクセス用トークンはスクリプトプロパティ ADMIN_TOKEN にだけ置く。
+  // このリポは公開なので、コードには絶対に書かないこと（未設定なら管理画面は開けない）。
   MAP_IMAGE_DRIVE_ID: '', // Googleドライブ上の道のり案内画像のファイルID
   REMINDER_HOUR_TOMORROW: 19,   // 前日リマインドの送信時刻（翌日の予約が対象）
   REMINDER_HOUR_TODAY: 8,       // 当日リマインドの送信時刻・時（前日に取りこぼした当日予約のフォロー）
@@ -68,24 +69,24 @@ function doGet(e) {
   try {
     switch (page) {
       case 'cancel':
-        return renderCancelPage(token);
+        return renderCancelPage_(token);
       case 'change':
-        return renderChangePage(token);
+        return renderChangePage_(token);
       case 'admin':
-        return renderAdminPage(token);
+        return renderAdminPage_(token);
       case 'form':
       default:
-        return renderFormPage();
+        return renderFormPage_();
     }
   } catch (err) {
     console.error('doGet error:', err);
     return HtmlService.createHtmlOutput(
-      `<h1>エラーが発生しました</h1><p>${escapeHtml(err.message)}</p>`
+      `<h1>エラーが発生しました</h1><p>${escapeHtml_(err.message)}</p>`
     ).setTitle('エラー');
   }
 }
 
-function renderFormPage() {
+function renderFormPage_() {
   const tpl = HtmlService.createTemplateFromFile('Form');
   tpl.config = {
     slots: CONFIG.SLOTS,
@@ -103,8 +104,8 @@ function renderFormPage() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-function renderCancelPage(token) {
-  const reservation = findReservationByToken(token);
+function renderCancelPage_(token) {
+  const reservation = findReservationByToken_(token);
   const tpl = HtmlService.createTemplateFromFile('Cancel');
   tpl.reservation = reservation;
   tpl.token = token;
@@ -115,8 +116,8 @@ function renderCancelPage(token) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-function renderChangePage(token) {
-  const reservation = findReservationByToken(token);
+function renderChangePage_(token) {
+  const reservation = findReservationByToken_(token);
   const tpl = HtmlService.createTemplateFromFile('Change');
   tpl.reservation = reservation;
   tpl.token = token;
@@ -134,8 +135,8 @@ function renderChangePage(token) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-function renderAdminPage(token) {
-  if (!isValidAdminToken(token)) {
+function renderAdminPage_(token) {
+  if (!isValidAdminToken_(token)) {
     return HtmlService.createHtmlOutput('<h1>アクセス権限がありません</h1><p>正しいトークン付きのURLからアクセスしてください。</p>')
       .setTitle('Forbidden');
   }
@@ -154,12 +155,12 @@ function renderAdminPage(token) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-function getAdminToken() {
-  return PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN') || CONFIG.ADMIN_TOKEN;
+function getAdminToken_() {
+  return PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN') || '';
 }
 
-function isValidAdminToken(token) {
-  const expected = getAdminToken();
+function isValidAdminToken_(token) {
+  const expected = getAdminToken_();
   return !!expected && token === expected;
 }
 
@@ -177,10 +178,10 @@ function include(filename) {
  * startHour / startMinute はフロントが受付締切をローカル計算するために必要
  * （ページを開いたまま締切を跨いだ時に、サーバへ問い合わせずボタンを閉じるため）。
  *
- * ※ HtmlService 経路（renderFormPage / renderChangePage / renderAdminPage）は
+ * ※ HtmlService 経路（renderFormPage_ / renderChangePage_ / renderAdminPage_）は
  *   旧UI向けに別の config を渡しているので、ここには寄せないこと。
  */
-function getPublicConfig() {
+function getPublicConfig_() {
   return {
     slots: CONFIG.SLOTS.map(s => ({
       id: s.id,
@@ -223,7 +224,7 @@ function doPost(e) {
       case 'getConfig':
         result = {
           success: true,
-          config: getPublicConfig(),
+          config: getPublicConfig_(),
           serverNow: Date.now(),
         };
         break;
@@ -243,11 +244,11 @@ function doPost(e) {
         start.setDate(start.getDate() + CONFIG.MIN_BOOKING_DAYS_AHEAD);
         const end = new Date(today);
         end.setDate(end.getDate() + CONFIG.BOOKING_WINDOW_DAYS);
-        const startStr = formatDate(start);
-        const endStr = formatDate(end);
+        const startStr = formatDate_(start);
+        const endStr = formatDate_(end);
         result = {
           success: true,
-          config: getPublicConfig(),
+          config: getPublicConfig_(),
           serverNow: Date.now(),
           dateRange: { start: startStr, end: endStr },
           availability: getAvailabilityRange(startStr, endStr),
@@ -260,7 +261,7 @@ function doPost(e) {
         break;
 
       case 'findReservation': {
-        const r = findReservationByToken(data.token);
+        const r = findReservationByToken_(data.token);
         if (!r) {
           result = { success: false, message: '予約情報が見つかりません。' };
         } else {
@@ -271,7 +272,7 @@ function doPost(e) {
 
       case 'getChangeInitialData': {
         // 変更ページ初回ロード用：reservation + config + availability を1回で返す
-        const r = findReservationByToken(data.token);
+        const r = findReservationByToken_(data.token);
         if (!r) {
           result = { success: false, message: '予約情報が見つかりません。' };
           break;
@@ -285,12 +286,12 @@ function doPost(e) {
         start_c.setDate(start_c.getDate() + CONFIG.MIN_BOOKING_DAYS_AHEAD);
         const end_c = new Date(today_c);
         end_c.setDate(end_c.getDate() + CONFIG.BOOKING_WINDOW_DAYS);
-        const startStr_c = formatDate(start_c);
-        const endStr_c = formatDate(end_c);
+        const startStr_c = formatDate_(start_c);
+        const endStr_c = formatDate_(end_c);
         result = {
           success: true,
           reservation: r,
-          config: getPublicConfig(),
+          config: getPublicConfig_(),
           serverNow: Date.now(),
           dateRange: { start: startStr_c, end: endStr_c },
           availability: getAvailabilityRange(startStr_c, endStr_c),
@@ -341,13 +342,13 @@ function doPost(e) {
  * @returns {Object} { 'YYYY-MM-DD': { slot1: {booked, available, isHoliday, closed}, slot2: {...} } }
  */
 function getAvailabilityRange(startDateStr, endDateStr, nowOverride) {
-  const startDate = parseDate(startDateStr);
-  const endDate = parseDate(endDateStr);
+  const startDate = parseDate_(startDateStr);
+  const endDate = parseDate_(endDateStr);
   // 1レスポンス内で判定時刻を固定する（枠ごとに基準時刻がズレるのを防ぐ）
   const now = nowOverride == null ? new Date() : new Date(nowOverride);
 
   // 予約集計（集計に要る列だけを読む軽量版。行数が増えても重くなりにくい）
-  const reservations = getActiveBookingRows();
+  const reservations = getActiveBookingRows_();
   const bookedMap = {}; // 'YYYY-MM-DD|slotId' => 合計人数
   reservations.forEach(r => {
     const key = `${r.reservationDate}|${r.slot}`;
@@ -355,12 +356,12 @@ function getAvailabilityRange(startDateStr, endDateStr, nowOverride) {
   });
 
   // 休業日取得
-  const holidaySet = getHolidaySet(startDate, endDate);
+  const holidaySet = getHolidaySet_(startDate, endDate);
 
   const result = {};
   const cursor = new Date(startDate);
   while (cursor <= endDate) {
-    const dateStr = formatDate(cursor);
+    const dateStr = formatDate_(cursor);
     const isHoliday = holidaySet.has(dateStr);
     result[dateStr] = {};
     CONFIG.SLOTS.forEach(s => {
@@ -369,7 +370,7 @@ function getAvailabilityRange(startDateStr, endDateStr, nowOverride) {
         booked: booked,
         available: Math.max(0, CONFIG.CAPACITY_PER_SLOT - booked),
         isHoliday: isHoliday,
-        closed: !isSlotBookable(dateStr, s.id, now),
+        closed: !isSlotBookable_(dateStr, s.id, now),
       };
     });
     cursor.setDate(cursor.getDate() + 1);
@@ -392,14 +393,14 @@ function submitReservation(data) {
 
   try {
     // バリデーション
-    const validation = validateReservationData(data);
+    const validation = validateReservationData_(data);
     if (!validation.ok) {
       return { success: false, message: validation.message, code: validation.code };
     }
 
     // 空き判定
-    const totalPeople = Number(data.adults) + extractChildCounts(data).children;
-    const availability = getSlotAvailability(data.reservationDate, data.slot);
+    const totalPeople = Number(data.adults) + extractChildCounts_(data).children;
+    const availability = getSlotAvailability_(data.reservationDate, data.slot);
     if (availability.isHoliday) {
       return { success: false, message: 'この日は休業日です。別の日をお選びください。' };
     }
@@ -411,7 +412,7 @@ function submitReservation(data) {
     }
 
     // 二重送信チェック（同じ電話/メール＋同日＋同枠で、直近数分以内に既に予約済みなら新規作成しない）
-    const duplicate = findRecentDuplicateReservation(data);
+    const duplicate = findRecentDuplicateReservation_(data);
     if (duplicate) {
       return {
         success: true,
@@ -421,26 +422,26 @@ function submitReservation(data) {
     }
 
     // 書き込み
-    const reservation = writeReservation(data, totalPeople);
+    const reservation = writeReservation_(data, totalPeople);
 
     // カレンダー登録
     try {
-      const eventId = createCalendarEvent(reservation);
-      if (eventId) updateReservationField(reservation.reservationId, 'calendarEventId', eventId);
+      const eventId = createCalendarEvent_(reservation);
+      if (eventId) updateReservationField_(reservation.reservationId, 'calendarEventId', eventId);
     } catch (e) {
       console.warn('Calendar registration failed:', e);
     }
 
     // メール送信
     try {
-      sendConfirmationEmail(reservation);
+      sendConfirmationEmail_(reservation);
     } catch (e) {
       console.error('Confirmation email failed:', e);
     }
 
     // スタッフ通知（拡張ポイント）
     try {
-      notifyStaff(reservation, 'created');
+      notifyStaff_(reservation, 'created');
     } catch (e) {
       console.warn('Staff notification failed:', e);
     }
@@ -470,7 +471,7 @@ function submitCancellation(token) {
   }
 
   try {
-    const reservation = findReservationByToken(token);
+    const reservation = findReservationByToken_(token);
     if (!reservation) {
       return { success: false, message: '予約情報が見つかりません。' };
     }
@@ -479,13 +480,13 @@ function submitCancellation(token) {
     }
 
     // ステータス更新
-    updateReservationField(reservation.reservationId, 'status', STATUS.CANCELLED);
-    updateReservationField(reservation.reservationId, 'updatedAt', new Date());
+    updateReservationField_(reservation.reservationId, 'status', STATUS.CANCELLED);
+    updateReservationField_(reservation.reservationId, 'updatedAt', new Date());
 
     // カレンダー削除
     if (reservation.calendarEventId) {
       try {
-        deleteCalendarEvent(reservation.calendarEventId);
+        deleteCalendarEvent_(reservation.calendarEventId);
       } catch (e) {
         console.warn('Calendar delete failed:', e);
       }
@@ -494,14 +495,14 @@ function submitCancellation(token) {
     // メール送信
     reservation.status = STATUS.CANCELLED;
     try {
-      sendCancellationEmail(reservation);
+      sendCancellationEmail_(reservation);
     } catch (e) {
       console.error('Cancellation email failed:', e);
     }
 
     // スタッフ通知
     try {
-      notifyStaff(reservation, 'cancelled');
+      notifyStaff_(reservation, 'cancelled');
     } catch (e) {
       console.warn('Staff notification failed:', e);
     }
@@ -527,7 +528,7 @@ function submitChange(token, newData) {
   }
 
   try {
-    const oldReservation = findReservationByToken(token);
+    const oldReservation = findReservationByToken_(token);
     if (!oldReservation) {
       return { success: false, message: '予約情報が見つかりません。' };
     }
@@ -536,17 +537,17 @@ function submitChange(token, newData) {
     }
 
     // 新しい予約のバリデーション（当日枠への変更も新規と同じ30分前ルールを適用）
-    const validation = validateReservationData(newData);
+    const validation = validateReservationData_(newData);
     if (!validation.ok) {
       return { success: false, message: validation.message, code: validation.code };
     }
 
-    const newTotalPeople = Number(newData.adults) + extractChildCounts(newData).children;
+    const newTotalPeople = Number(newData.adults) + extractChildCounts_(newData).children;
 
     // 空き判定（ただし自分の旧予約分は差し引く）
     const sameSlot = (oldReservation.reservationDate === newData.reservationDate &&
                       oldReservation.slot === newData.slot);
-    const availability = getSlotAvailability(newData.reservationDate, newData.slot);
+    const availability = getSlotAvailability_(newData.reservationDate, newData.slot);
     if (availability.isHoliday) {
       return { success: false, message: 'この日は休業日です。別の日をお選びください。' };
     }
@@ -561,11 +562,11 @@ function submitChange(token, newData) {
     }
 
     // 旧予約を CHANGED に
-    updateReservationField(oldReservation.reservationId, 'status', STATUS.CHANGED);
-    updateReservationField(oldReservation.reservationId, 'updatedAt', new Date());
+    updateReservationField_(oldReservation.reservationId, 'status', STATUS.CHANGED);
+    updateReservationField_(oldReservation.reservationId, 'updatedAt', new Date());
     if (oldReservation.calendarEventId) {
       try {
-        deleteCalendarEvent(oldReservation.calendarEventId);
+        deleteCalendarEvent_(oldReservation.calendarEventId);
       } catch (e) {
         console.warn('Calendar delete failed:', e);
       }
@@ -579,26 +580,26 @@ function submitChange(token, newData) {
     if (!mergedData.phone) mergedData.phone = oldReservation.phone;
     if (!mergedData.source) mergedData.source = oldReservation.source;
 
-    const reservation = writeReservation(mergedData, newTotalPeople);
+    const reservation = writeReservation_(mergedData, newTotalPeople);
 
     // カレンダー登録
     try {
-      const eventId = createCalendarEvent(reservation);
-      if (eventId) updateReservationField(reservation.reservationId, 'calendarEventId', eventId);
+      const eventId = createCalendarEvent_(reservation);
+      if (eventId) updateReservationField_(reservation.reservationId, 'calendarEventId', eventId);
     } catch (e) {
       console.warn('Calendar registration failed:', e);
     }
 
     // メール送信（変更完了メール）
     try {
-      sendChangeCompletedEmail(oldReservation, reservation);
+      sendChangeCompletedEmail_(oldReservation, reservation);
     } catch (e) {
       console.error('Change email failed:', e);
     }
 
     // スタッフ通知
     try {
-      notifyStaff(reservation, 'changed');
+      notifyStaff_(reservation, 'changed');
     } catch (e) {
       console.warn('Staff notification failed:', e);
     }
@@ -624,7 +625,7 @@ function submitChange(token, newData) {
  * - メールアドレスがあれば確認メールを送信
  */
 function submitManualReservation(data, token) {
-  if (!isValidAdminToken(token)) {
+  if (!isValidAdminToken_(token)) {
     return { success: false, message: '権限エラー：トークンが不正です。' };
   }
 
@@ -636,13 +637,13 @@ function submitManualReservation(data, token) {
   }
 
   try {
-    const validation = validateManualReservationData(data);
+    const validation = validateManualReservationData_(data);
     if (!validation.ok) {
       return { success: false, message: validation.message };
     }
 
-    const totalPeople = Number(data.adults) + extractChildCounts(data).children;
-    const availability = getSlotAvailability(data.reservationDate, data.slot);
+    const totalPeople = Number(data.adults) + extractChildCounts_(data).children;
+    const availability = getSlotAvailability_(data.reservationDate, data.slot);
     if (availability.isHoliday) {
       return { success: false, message: 'この日は休業日として登録されています。' };
     }
@@ -653,26 +654,26 @@ function submitManualReservation(data, token) {
       };
     }
 
-    const reservation = writeReservation(data, totalPeople);
+    const reservation = writeReservation_(data, totalPeople);
 
     try {
-      const eventId = createCalendarEvent(reservation);
-      if (eventId) updateReservationField(reservation.reservationId, 'calendarEventId', eventId);
+      const eventId = createCalendarEvent_(reservation);
+      if (eventId) updateReservationField_(reservation.reservationId, 'calendarEventId', eventId);
     } catch (e) {
       console.warn('Calendar registration failed:', e);
     }
 
     // メールアドレスがあれば確認メール送信
-    if (reservation.email && isValidEmail(reservation.email)) {
+    if (reservation.email && isValidEmail_(reservation.email)) {
       try {
-        sendConfirmationEmail(reservation);
+        sendConfirmationEmail_(reservation);
       } catch (e) {
         console.error('Confirmation email failed:', e);
       }
     }
 
     try {
-      notifyStaff(reservation, 'created');
+      notifyStaff_(reservation, 'created');
     } catch (e) {
       console.warn('Staff notification failed:', e);
     }
@@ -681,7 +682,7 @@ function submitManualReservation(data, token) {
       success: true,
       message: '手動予約を登録しました。',
       reservationId: reservation.reservationId,
-      emailSent: !!(reservation.email && isValidEmail(reservation.email)),
+      emailSent: !!(reservation.email && isValidEmail_(reservation.email)),
     };
   } catch (err) {
     console.error('submitManualReservation error:', err);
@@ -698,11 +699,11 @@ function submitManualReservation(data, token) {
 /**
  * 枠の開始日時を返す。
  * new Date(y, m-1, d, H, M) はスクリプトのタイムゾーン（appsscript.json = Asia/Tokyo）で
- * 解釈される。createCalendarEvent と同じ組み立て方。
+ * 解釈される。createCalendarEvent_ と同じ組み立て方。
  *
  * @returns {Date|null} 枠IDや日付が不正なら null
  */
-function getSlotStartDate(dateStr, slotId) {
+function getSlotStartDate_(dateStr, slotId) {
   const slotDef = CONFIG.SLOTS.find(s => s.id === slotId);
   if (!slotDef) return null;
   const parts = String(dateStr || '').split('-').map(Number);
@@ -715,8 +716,8 @@ function getSlotStartDate(dateStr, slotId) {
  * 枠の受付締切時刻（開始の BOOKING_CUTOFF_MINUTES 分前）
  * @returns {Date|null}
  */
-function getSlotCutoffDate(dateStr, slotId) {
-  const start = getSlotStartDate(dateStr, slotId);
+function getSlotCutoffDate_(dateStr, slotId) {
+  const start = getSlotStartDate_(dateStr, slotId);
   if (!start) return null;
   return new Date(start.getTime() - CONFIG.BOOKING_CUTOFF_MINUTES * 60 * 1000);
 }
@@ -735,8 +736,8 @@ function getSlotCutoffDate(dateStr, slotId) {
  * @param {Date|number} [now] 判定の基準時刻。省略時は現在時刻。テストで任意時刻を注入するために使う
  * @returns {boolean}
  */
-function isSlotBookable(dateStr, slotId, now) {
-  const cutoff = getSlotCutoffDate(dateStr, slotId);
+function isSlotBookable_(dateStr, slotId, now) {
+  const cutoff = getSlotCutoffDate_(dateStr, slotId);
   if (!cutoff) return false; // 不正な枠ID・日付は受け付けない
   let t;
   if (now instanceof Date) {
@@ -753,18 +754,18 @@ function isSlotBookable(dateStr, slotId, now) {
 // バリデーション
 // ===========================================================================
 
-function validateReservationData(data) {
+function validateReservationData_(data) {
   if (!data.reservationDate) return { ok: false, message: '日付を選択してください。' };
   if (!data.slot) return { ok: false, message: '時間枠を選択してください。' };
   if (!CONFIG.SLOTS.find(s => s.id === data.slot)) {
     return { ok: false, message: '時間枠が不正です。' };
   }
   if (!data.name || !data.name.trim()) return { ok: false, message: 'お名前を入力してください。' };
-  if (!data.email || !isValidEmail(data.email)) return { ok: false, message: 'メールアドレスを正しく入力してください。' };
+  if (!data.email || !isValidEmail_(data.email)) return { ok: false, message: 'メールアドレスを正しく入力してください。' };
   if (!data.phone || !data.phone.trim()) return { ok: false, message: '電話番号を入力してください。' };
 
   const adults = Number(data.adults);
-  const children = extractChildCounts(data).children;
+  const children = extractChildCounts_(data).children;
   if (!Number.isFinite(adults) || adults < 1) return { ok: false, message: '大人の人数は1名以上必要です。' };
   if (!Number.isFinite(children) || children < 0) return { ok: false, message: 'お子様の人数が不正です。' };
   const total = adults + children;
@@ -775,7 +776,7 @@ function validateReservationData(data) {
   // 予約日の範囲チェック
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const resDate = parseDate(data.reservationDate);
+  const resDate = parseDate_(data.reservationDate);
   const minDate = new Date(today);
   minDate.setDate(minDate.getDate() + CONFIG.MIN_BOOKING_DAYS_AHEAD);
   const maxDate = new Date(today);
@@ -799,7 +800,7 @@ function validateReservationData(data) {
 
   // 受付締切チェック（当日枠は開始30分前まで）
   // カレンダーを開いたまま締切を跨いで送信されるケースは、ここで最終的に弾く
-  if (!isSlotBookable(data.reservationDate, data.slot)) {
+  if (!isSlotBookable_(data.reservationDate, data.slot)) {
     return {
       ok: false,
       code: 'SLOT_CLOSED',
@@ -810,7 +811,7 @@ function validateReservationData(data) {
   return { ok: true };
 }
 
-function isValidEmail(s) {
+function isValidEmail_(s) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 }
 
@@ -819,7 +820,7 @@ function isValidEmail(s) {
  * - 名前は必須、メール・電話は任意
  * - 当日の予約もOK
  */
-function validateManualReservationData(data) {
+function validateManualReservationData_(data) {
   if (!data.reservationDate) return { ok: false, message: '日付を選択してください。' };
   if (!data.slot) return { ok: false, message: '時間枠を選択してください。' };
   if (!CONFIG.SLOTS.find(s => s.id === data.slot)) {
@@ -827,12 +828,12 @@ function validateManualReservationData(data) {
   }
   if (!data.name || !data.name.trim()) return { ok: false, message: 'お名前を入力してください。' };
 
-  if (data.email && !isValidEmail(data.email)) {
+  if (data.email && !isValidEmail_(data.email)) {
     return { ok: false, message: 'メールアドレスの形式が正しくありません。' };
   }
 
   const adults = Number(data.adults);
-  const children = extractChildCounts(data).children;
+  const children = extractChildCounts_(data).children;
   if (!Number.isFinite(adults) || adults < 1) return { ok: false, message: '大人の人数は1名以上必要です。' };
   if (!Number.isFinite(children) || children < 0) return { ok: false, message: 'お子様の人数が不正です。' };
   const total = adults + children;
@@ -842,7 +843,7 @@ function validateManualReservationData(data) {
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const resDate = parseDate(data.reservationDate);
+  const resDate = parseDate_(data.reservationDate);
   const maxDate = new Date(today);
   maxDate.setDate(maxDate.getDate() + CONFIG.ADMIN_BOOKING_WINDOW_DAYS);
   if (resDate < today) {
@@ -859,33 +860,33 @@ function validateManualReservationData(data) {
 // スプレッドシート操作
 // ===========================================================================
 
-function getSpreadsheet() {
+function getSpreadsheet_() {
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID;
   if (id) return SpreadsheetApp.openById(id);
   return SpreadsheetApp.getActiveSpreadsheet();
 }
 
-function getReservationsSheet() {
-  const ss = getSpreadsheet();
+function getReservationsSheet_() {
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(CONFIG.RESERVATIONS_SHEET);
   if (!sheet) {
     sheet = ss.insertSheet(CONFIG.RESERVATIONS_SHEET);
-    initializeReservationsSheet(sheet);
+    initializeReservationsSheet_(sheet);
   }
   return sheet;
 }
 
-function getHolidaysSheet() {
-  const ss = getSpreadsheet();
+function getHolidaysSheet_() {
+  const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(CONFIG.HOLIDAYS_SHEET);
   if (!sheet) {
     sheet = ss.insertSheet(CONFIG.HOLIDAYS_SHEET);
-    initializeHolidaysSheet(sheet);
+    initializeHolidaysSheet_(sheet);
   }
   return sheet;
 }
 
-function initializeHolidaysSheet(sheet) {
+function initializeHolidaysSheet_(sheet) {
   sheet.getRange(1, 1, 1, 3).setValues([['日付', '営業/休業', 'メモ']]);
   sheet.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#f0ebe0');
   sheet.setFrozenRows(1);
@@ -909,7 +910,7 @@ const RESERVATION_HEADERS = [
   'schoolChildren', 'preschoolChildren'
 ];
 
-function initializeReservationsSheet(sheet) {
+function initializeReservationsSheet_(sheet) {
   sheet.getRange(1, 1, 1, RESERVATION_HEADERS.length).setValues([RESERVATION_HEADERS]);
   sheet.getRange(1, 1, 1, RESERVATION_HEADERS.length).setFontWeight('bold').setBackground('#f0ebe0');
   sheet.setFrozenRows(1);
@@ -920,13 +921,13 @@ function initializeReservationsSheet(sheet) {
   sheet.autoResizeColumns(1, RESERVATION_HEADERS.length);
 }
 
-function getAllActiveReservations() {
-  const sheet = getReservationsSheet();
+function getAllActiveReservations_() {
+  const sheet = getReservationsSheet_();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
   const values = sheet.getRange(2, 1, lastRow - 1, RESERVATION_HEADERS.length).getValues();
   return values
-    .map(row => rowToReservation(row))
+    .map(row => rowToReservation_(row))
     .filter(r => r.status === STATUS.CONFIRMED);
 }
 
@@ -942,12 +943,12 @@ const AVAIL_LAST_COL = 12;  // totalPeople
  * C列(status)〜L列(totalPeople) の10列に絞って読む（読むセル数がおよそ半分になる）。
  *
  * ※ 予約オブジェクト全体が要る用途（メール送信・重複チェック等）は
- *   従来どおり getAllActiveReservations() を使うこと。
+ *   従来どおり getAllActiveReservations_() を使うこと。
  *
  * @returns {Array<{reservationDate: string, slot: string, totalPeople: number}>}
  */
-function getActiveBookingRows() {
-  const sheet = getReservationsSheet();
+function getActiveBookingRows_() {
+  const sheet = getReservationsSheet_();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
 
@@ -965,8 +966,8 @@ function getActiveBookingRows() {
   // 想定外なら従来の全列読み込みにフォールバックする（遅いだけで結果は正しい）。
   const idxs = [iStatus, iDate, iSlot, iAdults, iChildren, iTotal];
   if (idxs.some(i => i < 0 || i >= numCols)) {
-    console.warn('getActiveBookingRows: 列レイアウトが想定外のため全列読み込みにフォールバック');
-    return getAllActiveReservations();
+    console.warn('getActiveBookingRows_: 列レイアウトが想定外のため全列読み込みにフォールバック');
+    return getAllActiveReservations_();
   }
 
   const values = sheet.getRange(2, AVAIL_FIRST_COL, lastRow - 1, numCols).getValues();
@@ -975,25 +976,25 @@ function getActiveBookingRows() {
     const row = values[i];
     if (row[iStatus] !== STATUS.CONFIRMED) continue;
     let dateStr = row[iDate];
-    if (dateStr instanceof Date) dateStr = formatDate(dateStr);
+    if (dateStr instanceof Date) dateStr = formatDate_(dateStr);
     out.push({
       reservationDate: dateStr,
       slot: row[iSlot],
-      // totalPeople が空の旧データは adults + children で補う（rowToReservation と同じ扱い）
+      // totalPeople が空の旧データは adults + children で補う（rowToReservation_ と同じ扱い）
       totalPeople: Number(row[iTotal]) || ((Number(row[iAdults]) || 0) + (Number(row[iChildren]) || 0)),
     });
   }
   return out;
 }
 
-function rowToReservation(row) {
+function rowToReservation_(row) {
   const r = {};
   RESERVATION_HEADERS.forEach((h, i) => {
     r[h] = row[i];
   });
   // 日付を文字列に正規化
   if (r.reservationDate instanceof Date) {
-    r.reservationDate = formatDate(r.reservationDate);
+    r.reservationDate = formatDate_(r.reservationDate);
   }
   // 数値
   r.adults = Number(r.adults) || 0;
@@ -1005,23 +1006,23 @@ function rowToReservation(row) {
   return r;
 }
 
-function findReservationByToken(token) {
+function findReservationByToken_(token) {
   if (!token) return null;
-  const sheet = getReservationsSheet();
+  const sheet = getReservationsSheet_();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return null;
   const values = sheet.getRange(2, 1, lastRow - 1, RESERVATION_HEADERS.length).getValues();
   const tokenIdx = RESERVATION_HEADERS.indexOf('cancelToken');
   for (let i = 0; i < values.length; i++) {
     if (values[i][tokenIdx] === token) {
-      return rowToReservation(values[i]);
+      return rowToReservation_(values[i]);
     }
   }
   return null;
 }
 
-function findRowIndexByReservationId(reservationId) {
-  const sheet = getReservationsSheet();
+function findRowIndexByReservationId_(reservationId) {
+  const sheet = getReservationsSheet_();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return -1;
   const values = sheet.getRange(2, 1, lastRow - 1, 1).getValues(); // reservationId列のみ
@@ -1038,7 +1039,7 @@ function findRowIndexByReservationId(reservationId) {
  * children は常に「子ども合計」を表す（既存 children 列の意味を維持）。
  * 内訳が無い（旧フォーム）場合、school/pre は空欄('')＝不明として保存。
  */
-function extractChildCounts(data) {
+function extractChildCounts_(data) {
   const hasBreakdown = (data.schoolChildren != null && data.schoolChildren !== '') ||
                        (data.preschoolChildren != null && data.preschoolChildren !== '');
   if (hasBreakdown) {
@@ -1053,13 +1054,13 @@ function extractChildCounts(data) {
 // 直近数分以内に既に作成されていないか確認する（ネットワーク不調時の再送信で重複行ができる事故を防ぐ）
 const DUPLICATE_CHECK_WINDOW_MS = 3 * 60 * 1000; // 3分
 
-function findRecentDuplicateReservation(data) {
+function findRecentDuplicateReservation_(data) {
   const phone = (data.phone || '').trim();
   const email = (data.email || '').trim();
   if (!phone && !email) return null;
 
   const now = Date.now();
-  const active = getAllActiveReservations();
+  const active = getAllActiveReservations_();
   for (const r of active) {
     if (r.reservationDate !== data.reservationDate) continue;
     if (r.slot !== data.slot) continue;
@@ -1075,13 +1076,13 @@ function findRecentDuplicateReservation(data) {
   return null;
 }
 
-function writeReservation(data, totalPeople) {
-  const sheet = getReservationsSheet();
-  const reservationId = generateId('R');
-  const cancelToken = generateToken();
+function writeReservation_(data, totalPeople) {
+  const sheet = getReservationsSheet_();
+  const reservationId = generateId_('R');
+  const cancelToken = generateToken_();
   const slotDef = CONFIG.SLOTS.find(s => s.id === data.slot);
   const now = new Date();
-  const cc = extractChildCounts(data);
+  const cc = extractChildCounts_(data);
 
   // 当日予約はリマインドメールの対象外にする。
   // 数時間後のご来店に「明日／本日ご来店です」のメールは不要で、
@@ -1089,7 +1090,7 @@ function writeReservation(data, totalPeople) {
   // 変更（submitChange）も旧行を CHANGED にして新規行を作る設計なので、
   // 「明日→当日」に変えた予約はここで自動的に対象外になり、
   // 逆に「当日→明日」に変えた予約は false に戻ってリマインドが復活する。
-  const isSameDayBooking = (data.reservationDate === formatDate(now));
+  const isSameDayBooking = (data.reservationDate === formatDate_(now));
 
   const reservation = {
     reservationId: reservationId,
@@ -1115,38 +1116,55 @@ function writeReservation(data, totalPeople) {
     thankYouSent: false,
   };
 
-  const row = RESERVATION_HEADERS.map(h => reservation[h]);
+  const row = RESERVATION_HEADERS.map(h => toSheetCell_(h, reservation[h]));
   sheet.appendRow(row);
   const lastRow = sheet.getLastRow();
   const phoneCol = RESERVATION_HEADERS.indexOf('phone') + 1;
   if (phoneCol > 0) {
+    // 書式を文字列(@)にしてから入れるので、"=" 始まりでも数式にはならない
     sheet.getRange(lastRow, phoneCol).setNumberFormat('@').setValue(reservation.phone);
   }
   return reservation;
 }
 
-function updateReservationField(reservationId, fieldName, value) {
-  const rowIdx = findRowIndexByReservationId(reservationId);
+// お客様が自由に入力する列。シートに書く時に数式として解釈されないよう無害化する
+const USER_TEXT_FIELDS = ['name', 'phone', 'email', 'source', 'notes'];
+
+/**
+ * 数式インジェクション対策。
+ * "=IMPORTXML(...)" のような入力がそのまま appendRow されると、シート上で数式として動き、
+ * オーナーがシートを開いた時に他の行の個人情報を外部へ送られる恐れがある。
+ * = + - @ で始まる値は先頭に ' を付けて文字列として保存する
+ * （' はシート上では表示されず、getValues() でも取り除かれて返るので読み出し側は変更不要）。
+ */
+function toSheetCell_(header, value) {
+  if (USER_TEXT_FIELDS.indexOf(header) < 0) return value;
+  if (typeof value !== 'string') return value;
+  return /^[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+function updateReservationField_(reservationId, fieldName, value) {
+  const rowIdx = findRowIndexByReservationId_(reservationId);
   if (rowIdx < 0) return;
   const colIdx = RESERVATION_HEADERS.indexOf(fieldName);
   if (colIdx < 0) return;
-  getReservationsSheet().getRange(rowIdx, colIdx + 1).setValue(value);
+  getReservationsSheet_().getRange(rowIdx, colIdx + 1).setValue(value);
 }
 
-function getSlotAvailability(dateStr, slotId) {
-  const reservations = getActiveBookingRows();
+function getSlotAvailability_(dateStr, slotId) {
+  const reservations = getActiveBookingRows_();
   let booked = 0;
   reservations.forEach(r => {
     if (r.reservationDate === dateStr && r.slot === slotId) {
       booked += r.totalPeople;
     }
   });
-  const holidaySet = getHolidaySet(parseDate(dateStr), parseDate(dateStr));
+  const holidaySet = getHolidaySet_(parseDate_(dateStr), parseDate_(dateStr));
   return {
     booked: booked,
     available: Math.max(0, CONFIG.CAPACITY_PER_SLOT - booked),
     isHoliday: holidaySet.has(dateStr),
-    closed: !isSlotBookable(dateStr, slotId),
+    closed: !isSlotBookable_(dateStr, slotId),
   };
 }
 
@@ -1159,10 +1177,10 @@ function getSlotAvailability(dateStr, slotId) {
  * Holidaysシート（A:日付, B:営業/休業, C:メモ）を読み、
  * B列が「休み」の行のみを休業日として返す
  */
-function getHolidaySet(startDate, endDate) {
+function getHolidaySet_(startDate, endDate) {
   const set = new Set();
   try {
-    const sheet = getHolidaysSheet();
+    const sheet = getHolidaysSheet_();
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return set;
 
@@ -1187,16 +1205,16 @@ function getHolidaySet(startDate, endDate) {
       if (!dateObj) return;
       const normalized = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
       if (normalized >= startDate && normalized <= endDate) {
-        set.add(formatDate(normalized));
+        set.add(formatDate_(normalized));
       }
     });
   } catch (e) {
-    console.warn('getHolidaySet failed:', e);
+    console.warn('getHolidaySet_ failed:', e);
   }
   return set;
 }
 
-function createCalendarEvent(reservation) {
+function createCalendarEvent_(reservation) {
   const calId = PropertiesService.getScriptProperties().getProperty('RESERVATION_CALENDAR_ID') || CONFIG.RESERVATION_CALENDAR_ID;
   if (!calId) return '';
   const cal = CalendarApp.getCalendarById(calId);
@@ -1225,7 +1243,7 @@ function createCalendarEvent(reservation) {
   return event.getId();
 }
 
-function deleteCalendarEvent(eventId) {
+function deleteCalendarEvent_(eventId) {
   const calId = PropertiesService.getScriptProperties().getProperty('RESERVATION_CALENDAR_ID') || CONFIG.RESERVATION_CALENDAR_ID;
   if (!calId) return;
   const cal = CalendarApp.getCalendarById(calId);
@@ -1242,22 +1260,22 @@ function getWebAppUrl() {
   return ScriptApp.getService().getUrl() || '';
 }
 
-function buildCancelUrl(token) {
+function buildCancelUrl_(token) {
   // GitHub Pages 上のキャンセルページへ
   return `${CONFIG.FRONTEND_BASE_URL}/cancel.html?token=${encodeURIComponent(token)}`;
 }
 
-function buildChangeUrl(token) {
+function buildChangeUrl_(token) {
   // GitHub Pages 上の変更ページへ
   return `${CONFIG.FRONTEND_BASE_URL}/change.html?token=${encodeURIComponent(token)}`;
 }
 
-function sendConfirmationEmail(reservation) {
+function sendConfirmationEmail_(reservation) {
   const subject = `【${CONFIG.STORE_NAME}】ご予約を承りました`;
-  const body = renderEmailBody('EmailConfirmation', {
+  const body = renderEmailBody_('EmailConfirmation', {
     reservation: reservation,
-    cancelUrl: buildCancelUrl(reservation.cancelToken),
-    changeUrl: buildChangeUrl(reservation.cancelToken),
+    cancelUrl: buildCancelUrl_(reservation.cancelToken),
+    changeUrl: buildChangeUrl_(reservation.cancelToken),
     storeName: CONFIG.STORE_NAME,
   });
   MailApp.sendEmail({
@@ -1269,7 +1287,7 @@ function sendConfirmationEmail(reservation) {
   });
 }
 
-function sendReminderEmail(reservation, isToday) {
+function sendReminderEmail_(reservation, isToday) {
   const dayLabel = isToday ? '本日' : '明日';
   const subject = `【${CONFIG.STORE_NAME}】${dayLabel}のご来店をお待ちしております`;
 
@@ -1285,11 +1303,11 @@ function sendReminderEmail(reservation, isToday) {
     }
   }
 
-  const body = renderEmailBody('EmailReminder', {
+  const body = renderEmailBody_('EmailReminder', {
     reservation: reservation,
     isToday: isToday,
-    cancelUrl: buildCancelUrl(reservation.cancelToken),
-    changeUrl: buildChangeUrl(reservation.cancelToken),
+    cancelUrl: buildCancelUrl_(reservation.cancelToken),
+    changeUrl: buildChangeUrl_(reservation.cancelToken),
     storeName: CONFIG.STORE_NAME,
   });
   MailApp.sendEmail({
@@ -1302,9 +1320,9 @@ function sendReminderEmail(reservation, isToday) {
   });
 }
 
-function sendCancellationEmail(reservation) {
+function sendCancellationEmail_(reservation) {
   const subject = `【${CONFIG.STORE_NAME}】ご予約のキャンセルを承りました`;
-  const body = renderEmailBody('EmailCancellation', {
+  const body = renderEmailBody_('EmailCancellation', {
     reservation: reservation,
     storeName: CONFIG.STORE_NAME,
   });
@@ -1317,13 +1335,13 @@ function sendCancellationEmail(reservation) {
   });
 }
 
-function sendChangeCompletedEmail(oldReservation, newReservation) {
+function sendChangeCompletedEmail_(oldReservation, newReservation) {
   const subject = `【${CONFIG.STORE_NAME}】ご予約内容を変更しました`;
-  const body = renderEmailBody('EmailChange', {
+  const body = renderEmailBody_('EmailChange', {
     oldReservation: oldReservation,
     reservation: newReservation,
-    cancelUrl: buildCancelUrl(newReservation.cancelToken),
-    changeUrl: buildChangeUrl(newReservation.cancelToken),
+    cancelUrl: buildCancelUrl_(newReservation.cancelToken),
+    changeUrl: buildChangeUrl_(newReservation.cancelToken),
     storeName: CONFIG.STORE_NAME,
   });
   MailApp.sendEmail({
@@ -1335,9 +1353,9 @@ function sendChangeCompletedEmail(oldReservation, newReservation) {
   });
 }
 
-function sendThankYouEmail(reservation) {
+function sendThankYouEmail_(reservation) {
   const subject = `【${CONFIG.STORE_NAME}】本日はご来店ありがとうございました`;
-  const body = renderEmailBody('EmailThankYou', {
+  const body = renderEmailBody_('EmailThankYou', {
     reservation: reservation,
     googleReviewUrl: CONFIG.GOOGLE_REVIEW_URL,
     storeName: CONFIG.STORE_NAME,
@@ -1351,7 +1369,7 @@ function sendThankYouEmail(reservation) {
   });
 }
 
-function renderEmailBody(templateName, data) {
+function renderEmailBody_(templateName, data) {
   const tpl = HtmlService.createTemplateFromFile(templateName);
   Object.keys(data).forEach(k => {
     tpl[k] = data[k];
@@ -1371,7 +1389,7 @@ function renderEmailBody(templateName, data) {
  * @param {Object} reservation 予約オブジェクト
  * @param {string} eventType 'created' | 'cancelled' | 'changed'
  */
-function notifyStaff(reservation, eventType) {
+function notifyStaff_(reservation, eventType) {
   // 今は何もしない。拡張時は以下のような実装を追加：
   //
   // const staffEmails = ['kotoku@example.com'];
@@ -1387,6 +1405,55 @@ function notifyStaff(reservation, eventType) {
 }
 
 // ===========================================================================
+// 外部からの呼び出し対策
+// ===========================================================================
+//
+// このWebアプリは「誰でも（匿名）アクセス可・オーナー権限で実行」なので、
+// 名前が _ で終わらない関数は、HtmlService の画面を開いた誰でもが
+// ブラウザから google.script.run 経由で直接呼べてしまう。
+//
+// → 内部処理の関数は必ず名前の末尾に _ を付ける（GASが外部公開から外す）。
+//   _ なしで残してよいのは以下だけ:
+//   - doGet / doPost
+//   - 画面から呼ぶAPI: getAvailabilityRange / submitReservation / submitCancellation /
+//     submitChange / submitManualReservation / getWebAppUrl
+//   - テンプレートから呼ぶ: include / formatDateForDisplay（副作用なし）
+//   - トリガー・GASエディタから手動実行するもの（下記のガードを必ず入れる）
+//   - test_ 系（読み取りのみ）
+
+/**
+ * GASエディタからオーナー本人が実行しているかを判定する。
+ * 匿名の閲覧者や他のGoogleアカウントからの呼び出しでは getActiveUser() が空になるので false。
+ */
+function isOwnerSession_() {
+  const active = Session.getActiveUser().getEmail();
+  return !!active && active === Session.getEffectiveUser().getEmail();
+}
+
+/**
+ * 手動実行専用の関数の先頭で呼ぶ。オーナー以外なら処理を止める。
+ */
+function assertOwner_() {
+  if (!isOwnerSession_()) throw new Error('この関数はGASエディタからオーナーのみ実行できます。');
+}
+
+/**
+ * トリガー用の関数の先頭で呼ぶ。
+ * トリガー実行時の利用者判定はアカウント設定によって空になりうるため、本人判定ではなく
+ * 「本来の実行時刻の1時間前以降か」で判定する。外部から呼ばれても、
+ * トリガーが少し後に送るはずのメールが少し早く出るだけで、それ以上のことはできない。
+ * 時間外でも、オーナーがGASエディタから手動実行する場合は通す。
+ *
+ * @returns {boolean} false なら呼び出し側は何もせず終了する
+ */
+function isTriggerWindow_(fnName, hour) {
+  const nowHour = Number(Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'H'));
+  if (nowHour >= hour - 1 || isOwnerSession_()) return true;
+  console.warn(`${fnName}: 実行時間外のため処理しませんでした（${hour - 1}時以降のみ）`);
+  return false;
+}
+
+// ===========================================================================
 // 日次トリガー
 // ===========================================================================
 
@@ -1395,36 +1462,38 @@ function notifyStaff(reservation, eventType) {
  * 翌日の予約に対して「明日のご来店」メールを送る。
  */
 function sendTomorrowReminders() {
-  sendRemindersForOffset(1, false);
+  if (!isTriggerWindow_('sendTomorrowReminders', CONFIG.REMINDER_HOUR_TOMORROW)) return;
+  sendRemindersForOffset_(1, false);
 }
 
 /**
- * 当日リマインドメール送信（当日09:00トリガーで実行）
+ * 当日リマインドメール送信（当日08:30トリガーで実行）
  * 前日リマインドが間に合わなかった当日予約のフォロー。
  */
 function sendTodayReminders() {
-  sendRemindersForOffset(0, true);
+  if (!isTriggerWindow_('sendTodayReminders', CONFIG.REMINDER_HOUR_TODAY)) return;
+  sendRemindersForOffset_(0, true);
 }
 
-function sendRemindersForOffset(dayOffset, isToday) {
+function sendRemindersForOffset_(dayOffset, isToday) {
   const now = new Date();
   const target = new Date(now);
   target.setDate(target.getDate() + dayOffset);
-  const targetStr = formatDate(target);
+  const targetStr = formatDate_(target);
 
-  const reservations = getAllActiveReservations();
+  const reservations = getAllActiveReservations_();
   const targets = reservations.filter(r =>
     r.reservationDate === targetStr &&
     !r.reminderSent &&
-    r.email && isValidEmail(r.email) // メアド未入力の手動予約はリマインド対象外
+    r.email && isValidEmail_(r.email) // メアド未入力の手動予約はリマインド対象外
   );
 
   let sent = 0;
   let failed = 0;
   targets.forEach(r => {
     try {
-      sendReminderEmail(r, isToday);
-      updateReservationField(r.reservationId, 'reminderSent', true);
+      sendReminderEmail_(r, isToday);
+      updateReservationField_(r.reservationId, 'reminderSent', true);
       sent++;
     } catch (e) {
       console.error(`Reminder failed for ${r.reservationId}:`, e);
@@ -1440,20 +1509,21 @@ function sendRemindersForOffset(dayOffset, isToday) {
  * メアド未入力の手動予約は対象外。
  */
 function sendThankYouEmails() {
-  const todayStr = formatDate(new Date());
-  const reservations = getAllActiveReservations();
+  if (!isTriggerWindow_('sendThankYouEmails', CONFIG.THANKYOU_HOUR)) return;
+  const todayStr = formatDate_(new Date());
+  const reservations = getAllActiveReservations_();
   const targets = reservations.filter(r =>
     r.reservationDate === todayStr &&
     !r.thankYouSent &&
-    r.email && isValidEmail(r.email)
+    r.email && isValidEmail_(r.email)
   );
 
   let sent = 0;
   let failed = 0;
   targets.forEach(r => {
     try {
-      sendThankYouEmail(r);
-      updateReservationField(r.reservationId, 'thankYouSent', true);
+      sendThankYouEmail_(r);
+      updateReservationField_(r.reservationId, 'thankYouSent', true);
       sent++;
     } catch (e) {
       console.error(`Thank-you failed for ${r.reservationId}:`, e);
@@ -1471,6 +1541,7 @@ function sendThankYouEmails() {
  * スクリプトプロパティを設定する（初回セットアップ時に手動で値を埋めて実行）
  */
 function setupScriptProperties() {
+  assertOwner_();
   const props = PropertiesService.getScriptProperties();
   props.setProperties({
     SPREADSHEET_ID: 'ここにスプレッドシートIDを入れる',
@@ -1485,6 +1556,7 @@ function setupScriptProperties() {
  * 翌日19:00 と 当日09:00 の2本を設置する。
  */
 function installReminderTriggers() {
+  assertOwner_();
   // 既存のリマインド系トリガーを削除（旧 sendDailyReminders も含む）
   ScriptApp.getProjectTriggers().forEach(t => {
     const fn = t.getHandlerFunction();
@@ -1518,6 +1590,7 @@ function installReminderTriggers() {
  * 来店当日 18:30 に当日分の予約へ送る。
  */
 function installThankYouTrigger() {
+  assertOwner_();
   // 既存のサンクスメール系トリガーを削除
   ScriptApp.getProjectTriggers().forEach(t => {
     if (t.getHandlerFunction() === 'sendThankYouEmails') {
@@ -1543,10 +1616,11 @@ function installThankYouTrigger() {
  * - データはそのまま、ヘッダ行のみ拡張する
  */
 function ensureReservationHeaders() {
-  const sheet = getReservationsSheet();
+  assertOwner_();
+  const sheet = getReservationsSheet_();
   const lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
-    initializeReservationsSheet(sheet);
+    initializeReservationsSheet_(sheet);
     console.log('Sheet initialized from scratch.');
     return;
   }
@@ -1572,9 +1646,10 @@ function ensureReservationHeaders() {
  * スプレッドシートの Reservations シートを初期化
  */
 function initializeSheet() {
-  const sheet = getReservationsSheet();
+  assertOwner_();
+  const sheet = getReservationsSheet_();
   if (sheet.getLastRow() === 0) {
-    initializeReservationsSheet(sheet);
+    initializeReservationsSheet_(sheet);
   }
   console.log('Sheet initialized.');
 }
@@ -1583,22 +1658,22 @@ function initializeSheet() {
 // ユーティリティ
 // ===========================================================================
 
-function formatDate(date) {
+function formatDate_(date) {
   return Utilities.formatDate(date, CONFIG.TIMEZONE, 'yyyy-MM-dd');
 }
 
-function parseDate(dateStr) {
+function parseDate_(dateStr) {
   const [y, m, d] = String(dateStr).split('-').map(Number);
   return new Date(y, m - 1, d);
 }
 
-function generateId(prefix) {
+function generateId_(prefix) {
   const ts = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyyMMddHHmmss');
   const rand = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
   return `${prefix}${ts}${rand}`;
 }
 
-function generateToken() {
+function generateToken_() {
   // 32文字のランダムトークン
   const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   let s = '';
@@ -1608,7 +1683,7 @@ function generateToken() {
   return s;
 }
 
-function escapeHtml(s) {
+function escapeHtml_(s) {
   if (s === null || s === undefined) return '';
   return String(s)
     .replace(/&/g, '&amp;')
@@ -1631,7 +1706,7 @@ function formatDateForDisplay(dateStr) {
 
 /**
  * 受付締切判定のテスト。
- * isSlotBookable の第3引数に任意の「現在時刻」を注入して境界を確認する。
+ * isSlotBookable_ の第3引数に任意の「現在時刻」を注入して境界を確認する。
  * 本番プロジェクトで実行しても安全（読み取りすらしない純関数テスト）。
  */
 function test_isSlotBookable() {
@@ -1652,7 +1727,7 @@ function test_isSlotBookable() {
 
   let ng = 0;
   cases.forEach(c => {
-    const actual = isSlotBookable(c[0], c[1], c[2]);
+    const actual = isSlotBookable_(c[0], c[1], c[2]);
     const ok = (actual === c[3]);
     if (!ok) ng++;
     console.log(
@@ -1669,7 +1744,7 @@ function test_isSlotBookable() {
  * 当日の空き状況に closed フラグが正しく付くかを目視確認する（読み取りのみ）。
  */
 function test_availabilityClosedFlag() {
-  const todayStr = formatDate(new Date());
+  const todayStr = formatDate_(new Date());
   console.log('now = ' + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss'));
   console.log('--- 現在時刻での本日の空き状況 ---');
   console.log(JSON.stringify(getAvailabilityRange(todayStr, todayStr), null, 2));
