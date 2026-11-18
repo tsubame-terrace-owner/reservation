@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__google-sheets-mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "statusMessage": "シート削除ガードを確認中",
+            "command": "in=$(cat); if printf \"%s\" \"$in\" | grep -Eqi \"(delete|remove|clear)[a-z_ -]{0,12}(sheet|rows?|columns?|dimension|range|contents|values)\"; then printf \"%s\" '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"【禁止】Google スプレッドシートのシート／行／列／セル内容の削除・クリアは禁止です（.claude/settings.json のルール）。過去にフィルタ中の行削除で予約データが消失した事故があるため、削除は Claude では実行しません。必要な場合は max51 さんが手動で判断・実行してください。\"}}'; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
